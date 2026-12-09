@@ -321,6 +321,7 @@
   function headerMarkup() {
     return (
       '<header class="top">' +
+      '<img class="emperor-img" src="img/emperor.jpg" alt="The Emperor">' +
       '<p class="eyebrow">The Emperor of Byzantium</p>' +
       "<h1>Justinian</h1>" +
       '<p class="yearline">Year ' + yearNumber() + " · " + esc(reignPhrase()) + "</p>" +
@@ -335,7 +336,7 @@
       metersMarkup() +
       '<div class="stage">' +
       '<article class="card" data-card-id="' + esc(card.id) + '">' +
-      portraitMarkup(card.petitioner) +
+      (card.id ? '<img class="portrait-img" src="img/card-' + esc(card.id) + '.jpg" alt="' + esc(card.petitioner) + '">' : portraitMarkup(card.petitioner)) +
       '<h2 class="petitioner">' + esc(card.petitioner) + "</h2>" +
       '<p class="dilemma">' + esc(card.text) + "</p>" +
       "</article>" +
