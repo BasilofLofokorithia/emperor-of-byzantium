@@ -619,8 +619,8 @@
     return (
       '<header class="top">' +
       '<img class="emperor-img" src="img/emperor.jpg" alt="The Emperor">' +
-      '<p class="eyebrow">The Emperor of Byzantium</p>' +
-      "<h1>Justinian</h1>" +
+      '<h1 class="game-title">The Emperor of Byzantium</h1>' +
+      '<p class="emperor-name">Justinian</p>' +
       '<p class="yearline">Year ' + yearNumber() + " · " + esc(reignPhrase()) + "</p>" +
       "</header>"
     );
