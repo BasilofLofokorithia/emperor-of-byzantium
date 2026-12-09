@@ -510,9 +510,9 @@
       { id: "africa", label: "North Africa", left: 10, top: 50, width: 36, height: 20 }
     ];
     var provinces = [
-      { name: "ITALY", left: 45, top: 41 },
-      { name: "BALKANS", left: 53, top: 27 },
-      { name: "PERSIA", left: 89, top: 50 },
+      { name: "ITALY", left: 46, top: 48 },
+      { name: "BALKANS", left: 52, top: 21 },
+      { name: "PERSIA", left: 87, top: 50 },
       { name: "EGYPT", left: 72, top: 86 },
       { name: "NORTH AFRICA", left: 22, top: 61 },
       { name: "VISIGOTHS", left: 15, top: 36 }
@@ -520,9 +520,7 @@
     var cities = [
       { name: "Constantinople", left: 65, top: 37 },
       { name: "Rome", left: 41, top: 37 },
-      { name: "Carthage", left: 38, top: 57 },
-      { name: "Alexandria", left: 67, top: 74 },
-      { name: "Antioch", left: 78, top: 53 }
+      { name: "Alexandria", left: 67, top: 74 }
     ];
     var hotspots = zones.map(function (zone) {
       var picked = state.mapRegion === zone.id ? " picked" : "";
@@ -536,7 +534,7 @@
     }).join("");
     return '<div class="atlas-scroll"><div class="atlas">' +
       '<img src="img/empire-mosaic.jpg" alt="Mosaic map of the Eastern Roman Empire under Justinian">' +
-      plabels + marks + hotspots + "</div></div>" + '<p class="atlas-hint">Swipe the map sideways to see the whole Empire.</p>';
+      plabels + marks + hotspots + "</div></div>" + '<p class="atlas-hint">Tap a province on the map.</p>';
   }
 
 

@@ -809,3 +809,11 @@ header.top{text-align:center;}
 .map-city{font-size:16px;font-weight:700;color:#241018;background:rgba(244,235,212,.9);border:1px solid #c9a227;border-radius:4px;padding:1px 5px;transform:translate(-50%,-140%);}
 .map-city::before{content:"";display:inline-block;width:7px;height:7px;margin-right:4px;border-radius:50%;background:#c9a227;border:1px solid #5b1a5e;vertical-align:middle;}
 .atlas .hotspot.picked::after{top:auto;bottom:4px;}
+
+/* Map fits screen width */
+.atlas-scroll{overflow:hidden;}
+.atlas-scroll .atlas{width:100%;}
+.atlas-hint{display:none;}
+.map-prov{font-size:15px;letter-spacing:.03em;}
+.map-city{font-size:13px;padding:0 3px;}
+.map-city::before{width:5px;height:5px;margin-right:2px;}
