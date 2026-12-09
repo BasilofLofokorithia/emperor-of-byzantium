@@ -18,6 +18,12 @@
     church: "Church",
     people: "People"
   };
+  var PROJECTS = [
+    { id: "walls", name: "Walls of Constantinople", cost: 16, years: 3, meter: "army", bonus: 8, blurb: "Repair the land walls." },
+    { id: "monastery", name: "A monastery", cost: 12, years: 3, meter: "church", bonus: 8, blurb: "Found a house of prayer." },
+    { id: "cistern", name: "A great cistern", cost: 12, years: 3, meter: "people", bonus: 8, blurb: "Store water for a siege." },
+    { id: "xenon", name: "A xenon", cost: 8, years: 3, meter: "people", bonus: 8, blurb: "Build a hospital for the poor." }
+  ];
   var ENDINGS = {
     treasury: {
       empty: {
@@ -127,7 +133,10 @@
       locked: false,
       seasonTax: null,
       seasonFocus: null,
-      seasonResult: null
+      seasonResult: null,
+      works: [],
+      built: [],
+      buildNotice: ""
     };
     state.card = state.deck.pop();
     render();
@@ -210,6 +219,9 @@
     state.didSeason = false;
     state.didMap = false;
     state.didRace = false;
+    state.didBuild = false;
+    state.buildNotice = "";
+    if (!state.ending) advanceWorks();
     nextInterlude();
     render();
   }
@@ -235,6 +247,11 @@
     if (state.yearsRuled % 5 === 0 && !state.didRace) {
       state.didRace = true;
       openRace();
+      return;
+    }
+    if (state.yearsRuled % 6 === 0 && !state.didBuild && availableProjects().length) {
+      state.didBuild = true;
+      openBuild();
       return;
     }
     drawNext();
@@ -615,6 +632,125 @@
     );
   }
 
+  function projectById(id) {
+    var i;
+    for (i = 0; i < PROJECTS.length; i++) {
+      if (PROJECTS[i].id === id) return PROJECTS[i];
+    }
+    return null;
+  }
+
+  function projectBusy(id) {
+    var i;
+    if (state.built.indexOf(id) !== -1) return true;
+    for (i = 0; i < state.works.length; i++) {
+      if (state.works[i].id === id) return true;
+    }
+    return false;
+  }
+
+  function availableProjects() {
+    return PROJECTS.filter(function (project) {
+      return !projectBusy(project.id);
+    });
+  }
+
+  function advanceWorks() {
+    var still = [];
+    var notes = [];
+    state.works.forEach(function (work) {
+      work.left -= 1;
+      if (work.left > 0) {
+        still.push(work);
+        return;
+      }
+      var project = projectById(work.id);
+      state.built.push(work.id);
+      var effects = { treasury: 0, army: 0, church: 0, people: 0 };
+      effects[project.meter] = project.bonus;
+      if (!state.ending) state.ending = endingFor(effects);
+      METERS.forEach(function (key) {
+        state.meters[key] = Math.max(0, Math.min(100, state.meters[key] + effects[key]));
+      });
+      notes.push(project.name + " is finished. " + METER_LABELS[project.meter] + " +" + project.bonus + ".");
+    });
+    state.works = still;
+    if (notes.length) state.buildNotice = notes.join(" ");
+  }
+
+  function worksMarkup() {
+    if (!state.works.length && !state.built.length && !state.buildNotice) return "";
+    var lines = "";
+    if (state.buildNotice) lines += '<p class="works-note">' + esc(state.buildNotice) + "</p>";
+    state.works.forEach(function (work) {
+      var project = projectById(work.id);
+      var left = work.left === 1 ? "1 year left" : work.left + " years left";
+      lines += "<p>" + esc(project.name) + " — " + left + "</p>";
+    });
+    state.built.forEach(function (id) {
+      var project = projectById(id);
+      lines += "<p>" + esc(project.name) + " — stands. " + METER_LABELS[project.meter] + " +" + project.bonus + "</p>";
+    });
+    return '<div class="works">' + lines + "</div>";
+  }
+
+  function openBuild() {
+    state.phase = "build";
+    state.buildStage = "choose";
+    state.buildResult = "";
+  }
+
+  function startProject(id) {
+    if (state.phase !== "build" || state.buildStage !== "choose") return;
+    var project = projectById(id);
+    if (!project || projectBusy(id)) return;
+    var effects = { treasury: -project.cost, army: 0, church: 0, people: 0 };
+    var meters = {};
+    METERS.forEach(function (key) {
+      meters[key] = Math.max(0, Math.min(100, state.meters[key] + effects[key]));
+    });
+    state.ending = endingFor(effects);
+    state.meters = meters;
+    if (!state.ending) state.works.push({ id: id, left: project.years });
+    state.buildStage = "done";
+    state.buildResult = state.ending
+      ? project.name + " empties the treasury. Treasury −" + project.cost + "."
+      : project.name + " is begun. Treasury −" + project.cost + ". It will stand in " + project.years + " years.";
+    render();
+  }
+
+  function continueFromBuild() {
+    if (state.phase !== "build" || state.buildStage !== "done") return;
+    nextInterlude();
+    render();
+  }
+
+  function buildMarkup() {
+    var body;
+    var action;
+    if (state.buildStage === "done") {
+      body =
+        '<p class="note-kicker">Works</p>' +
+        '<h2 class="note-choice">' + esc(state.buildResult) + "</h2>";
+      action = '<button type="button" class="wide-btn" data-action="build-continue">' +
+        (state.ending ? "See how the reign ends" : "Continue") + "</button>";
+    } else {
+      var buttons = availableProjects().map(function (project) {
+        return '<button type="button" class="wide-btn build-btn" data-build="' + project.id + '">' +
+          '<span class="build-name">' + esc(project.name) + "</span>" +
+          '<span class="build-meta">' + esc(project.blurb) + " " + project.cost + " treasury · " + project.years + " years · then " + METER_LABELS[project.meter] + " +" + project.bonus + "</span>" +
+          "</button>";
+      }).join("");
+      body =
+        '<p class="note-kicker">Works</p>' +
+        '<h2 class="note-choice">Choose a building</h2>' +
+        '<p class="season-result">The work takes three years. The bonus lasts once it stands.</p>';
+      action = '<div class="build-actions">' + buttons + "</div>";
+    }
+    return headerMarkup() + metersMarkup() +
+      '<div class="stage"><article class="card">' + body + "</article>" + action + "</div>";
+  }
+
   function headerMarkup() {
     return (
       '<header class="top">' +
@@ -622,6 +758,7 @@
       '<h1 class="game-title">The Emperor of Byzantium</h1>' +
       '<p class="emperor-name">Justinian</p>' +
       '<p class="yearline">Year ' + yearNumber() + " · " + esc(reignPhrase()) + "</p>" +
+      worksMarkup() +
       "</header>"
     );
   }
@@ -693,6 +830,7 @@
       '<h1 class="ending-title">' + esc(state.ending.title) + "</h1>" +
       '<p class="ending-text">' + esc(state.ending.text) + "</p>" +
       metersMarkup() +
+      worksMarkup() +
       '<button type="button" class="wide-btn" data-action="again">Play Again</button>' +
       "</section>"
     );
@@ -735,6 +873,7 @@
     else if (state.phase === "note") app.innerHTML = noteMarkup();
     else if (state.phase === "season") app.innerHTML = seasonMarkup();
     else if (state.phase === "map") app.innerHTML = mapMarkup();
+    else if (state.phase === "build") app.innerHTML = buildMarkup();
     else if (state.phase === "race") {
       app.innerHTML = raceMarkup();
       if (state.raceStage === "run") startRaceLoop();
@@ -812,6 +951,15 @@
     }
     if (event.target.closest("[data-action='map-continue']")) {
       continueFromMap();
+      return;
+    }
+    var buildBtn = event.target.closest("[data-build]");
+    if (buildBtn && state.phase === "build" && state.buildStage === "choose") {
+      startProject(buildBtn.getAttribute("data-build"));
+      return;
+    }
+    if (event.target.closest("[data-action='build-continue']")) {
+      continueFromBuild();
       return;
     }
     if (event.target.closest("[data-action='again']")) startGame();
@@ -907,6 +1055,11 @@
         event.preventDefault();
         continueFromRace();
       }
+      return;
+    }
+    if (state.phase === "build" && state.buildStage === "done" && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      continueFromBuild();
       return;
     }
     if (state.phase === "map" && state.mapStage === "done" && (event.key === "Enter" || event.key === " ")) {
