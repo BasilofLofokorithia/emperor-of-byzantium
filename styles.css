@@ -655,3 +655,8 @@ header.top{text-align:center;}
 .game-title{text-align:center;margin:4px 0 0;font-size:26px;color:var(--gold);}
 .emperor-name{text-align:center;margin:2px 0 0;font-size:20px;font-weight:700;font-family:Georgia,"Iowan Old Style",Palatino,serif;}
 .yearline{text-align:center;}
+
+.plot-actions {
+  display: grid;
+  gap: 8px;
+}

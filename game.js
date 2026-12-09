@@ -220,6 +220,7 @@
     state.didMap = false;
     state.didRace = false;
     state.didBuild = false;
+    state.didPlot = false;
     state.buildNotice = "";
     if (!state.ending) advanceWorks();
     nextInterlude();
@@ -252,6 +253,11 @@
     if (state.yearsRuled % 6 === 0 && !state.didBuild && availableProjects().length) {
       state.didBuild = true;
       openBuild();
+      return;
+    }
+    if (state.yearsRuled % 7 === 0 && !state.didPlot) {
+      state.didPlot = true;
+      openPlot();
       return;
     }
     drawNext();
@@ -868,12 +874,119 @@
       '<div class="stage"><article class="card">' + body + "</article>" + action + "</div>";
   }
 
-  function render() {
+  var PLOTS = [
+  {
+    who: "the chamberlain Eusebios, a eunuch who keeps the palace doors,",
+    rumor: "is said to sell offices after dark.",
+    investigate: { chance: 0.6, good: { treasury: 8, people: 8, line: "The inquiry finds the bribes, and the court trusts you. Treasury +8, People +8." }, bad: { treasury: -8, line: "Eusebios hides the trail, and the search costs gold. Treasury −8." } },
+    exile: { chance: 0.5, good: { people: 8, line: "The palace is quieter without him. People +8." }, bad: { church: -8, people: -8, line: "He was innocent, and the exile angers the Church and the people. Church −8, People −8." } },
+    trust: { chance: 0.4, good: { people: 8, line: "Your trust steadies the household. People +8." }, bad: { treasury: -8, line: "He goes on selling offices. Treasury −8." } }
+  },
+  {
+    who: "General Maurianos",
+    rumor: "is rumored to sound out the tagmata for a coup.",
+    investigate: { chance: 0.6, good: { army: 8, people: 8, line: "Loyal officers name the plotters. Army +8, People +8." }, bad: { army: -8, line: "The spies insult the officers. Army −8." } },
+    exile: { chance: 0.4, good: { army: 8, line: "The general is sent to a monastery, and the camp settles. Army +8." }, bad: { army: -8, people: -8, line: "The army loved him. The exile looks wrongful. Army −8, People −8." } },
+    trust: { chance: 0.55, good: { army: 8, line: "He swears the oath again, and the regiments cheer. Army +8." }, bad: { army: -8, treasury: -8, line: "The rumor was true. A pay chest disappears. Army −8, Treasury −8." } }
+  },
+  {
+    who: "Lady Anthousa, a cousin in the empress's household,",
+    rumor: "gathers a faction of her own in the gynaeceum.",
+    investigate: { chance: 0.6, good: { church: 8, people: 8, line: "A quiet word unravels the faction. Church +8, People +8." }, bad: { people: -8, line: "The household hears of your spies and turns cold. People −8." } },
+    exile: { chance: 0.45, good: { people: 8, line: "She leaves the city, and the whispering stops. People +8." }, bad: { church: -8, people: -8, line: "Exiling the empress's kinswoman angers the Church and the people. Church −8, People −8." } },
+    trust: { chance: 0.5, good: { people: 8, line: "She is flattered, and the faction dissolves. People +8." }, bad: { treasury: -8, people: -8, line: "She spends your name, and the treasury feels it. Treasury −8, People −8." } }
+  },
+  {
+    who: "the logothete Andreas",
+    rumor: "is said to skim the tax before it reaches the chest.",
+    investigate: { chance: 0.65, good: { treasury: 8, people: 8, line: "The missing gold is found and returned. Treasury +8, People +8." }, bad: { treasury: -8, line: "The accounts are a maze, and the clerks cost you more. Treasury −8." } },
+    exile: { chance: 0.5, good: { treasury: 8, line: "A new logothete fills the chest. Treasury +8." }, bad: { church: -8, people: -8, line: "Andreas was honest. His exile shames the court. Church −8, People −8." } },
+    trust: { chance: 0.4, good: { people: 8, line: "He works the harder for being trusted. People +8." }, bad: { treasury: -8, line: "The skimming goes on. Treasury −8." } }
+  },
+  {
+    who: "the spatharios Damian, an officer of the palace guard,",
+    rumor: "meets men with knives in the stables.",
+    investigate: { chance: 0.6, good: { army: 8, people: 8, line: "The guard is purged of the plot, and the city sleeps. Army +8, People +8." }, bad: { army: -8, line: "The watch resents being watched. Army −8." } },
+    exile: { chance: 0.55, good: { army: 8, line: "Damian is sent away, and the night watch holds. Army +8." }, bad: { church: -8, people: -8, line: "The stables were only gossip. The exile angers the people and the Church. Church −8, People −8." } },
+    trust: { chance: 0.45, good: { army: 8, line: "Damian stands his next watch with pride. Army +8." }, bad: { army: -8, treasury: -8, line: "The plot was real. A gate is left open, and gold is lost. Army −8, Treasury −8." } }
+  },
+  {
+    who: "the silentiary Niketas, who stands by the throne-room curtain,",
+    rumor: "decides in secret who may speak to you.",
+    investigate: { chance: 0.6, good: { people: 8, church: 8, line: "You learn who has been turned away. People +8, Church +8." }, bad: { people: -8, line: "Niketas warns his friends, and the court grows wary. People −8." } },
+    exile: { chance: 0.4, good: { people: 8, line: "A new silentiary opens the curtain fairly. People +8." }, bad: { church: -8, people: -8, line: "He had only been cautious. The exile looks cruel. Church −8, People −8." } },
+    trust: { chance: 0.5, good: { people: 8, line: "He uses the trust well, and petitioners are heard. People +8." }, bad: { treasury: -8, army: -8, line: "He sells the audience. Treasury −8, Army −8." } }
+  }
+];
+
+function blankEffects() {
+  return { treasury: 0, army: 0, church: 0, people: 0 };
+}
+
+function openPlot() {
+  state.phase = "plot";
+  state.plotStage = "choose";
+  state.plot = PLOTS[Math.floor(Math.random() * PLOTS.length)];
+  state.plotResult = "";
+}
+
+function applyPlot(kind) {
+  if (state.phase !== "plot" || state.plotStage !== "choose") return;
+  var response = state.plot[kind];
+  var result = Math.random() < response.chance ? response.good : response.bad;
+  var effects = blankEffects();
+  METERS.forEach(function (key) {
+    if (result[key]) effects[key] = result[key];
+  });
+  var meters = {};
+  METERS.forEach(function (key) {
+    meters[key] = Math.max(0, Math.min(100, state.meters[key] + effects[key]));
+  });
+  state.ending = endingFor(effects);
+  state.meters = meters;
+  state.plotResult = result.line;
+  state.plotStage = "done";
+  render();
+}
+
+function continueFromPlot() {
+  if (state.phase !== "plot" || state.plotStage !== "done") return;
+  nextInterlude();
+  render();
+}
+
+function plotMarkup() {
+  var body;
+  var action;
+  if (state.plotStage === "done") {
+    body =
+      '<p class="note-kicker">Intrigue</p>' +
+      '<h2 class="note-choice">' + esc(state.plotResult) + "</h2>";
+    action = '<button type="button" class="wide-btn" data-action="plot-continue">' +
+      (state.ending ? "See how the reign ends" : "Continue") + "</button>";
+  } else {
+    body =
+      '<p class="note-kicker">Intrigue</p>' +
+      '<h2 class="note-choice">A whisper at court</h2>' +
+      '<p class="season-result">Word comes that ' + esc(state.plot.who) + " " + esc(state.plot.rumor) + "</p>";
+    action =
+      '<div class="plot-actions">' +
+      '<button type="button" class="wide-btn" data-plot="investigate">Investigate quietly</button>' +
+      '<button type="button" class="wide-btn" data-plot="exile">Exile the suspect</button>' +
+      '<button type="button" class="wide-btn" data-plot="trust">Show trust</button>' +
+      "</div>";
+  }
+  return headerMarkup() + metersMarkup() +
+    '<div class="stage"><article class="card">' + body + "</article>" + action + "</div>";
+}
+
+function render() {
     if (state.phase === "end") app.innerHTML = endMarkup();
     else if (state.phase === "note") app.innerHTML = noteMarkup();
     else if (state.phase === "season") app.innerHTML = seasonMarkup();
     else if (state.phase === "map") app.innerHTML = mapMarkup();
     else if (state.phase === "build") app.innerHTML = buildMarkup();
+    else if (state.phase === "plot") app.innerHTML = plotMarkup();
     else if (state.phase === "race") {
       app.innerHTML = raceMarkup();
       if (state.raceStage === "run") startRaceLoop();
@@ -960,6 +1073,15 @@
     }
     if (event.target.closest("[data-action='build-continue']")) {
       continueFromBuild();
+      return;
+    }
+    var plotBtn = event.target.closest("[data-plot]");
+    if (plotBtn && state.phase === "plot" && state.plotStage === "choose") {
+      applyPlot(plotBtn.getAttribute("data-plot"));
+      return;
+    }
+    if (event.target.closest("[data-action='plot-continue']")) {
+      continueFromPlot();
       return;
     }
     if (event.target.closest("[data-action='again']")) startGame();
@@ -1055,6 +1177,11 @@
         event.preventDefault();
         continueFromRace();
       }
+      return;
+    }
+    if (state.phase === "plot" && state.plotStage === "done" && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      continueFromPlot();
       return;
     }
     if (state.phase === "build" && state.buildStage === "done" && (event.key === "Enter" || event.key === " ")) {
