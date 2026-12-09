@@ -801,3 +801,11 @@ header.top{text-align:center;}
 .atlas-scroll .atlas{width:640px;margin:0;border:none;border-radius:0;}
 .atlas-city{display:none;}
 .atlas-hint{margin:4px 0 0;font-size:16px;font-style:italic;text-align:center;}
+
+/* Mosaic map labels */
+.atlas-scroll .atlas{width:720px;}
+.map-prov,.map-city{position:absolute;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;font-family:Georgia,"Iowan Old Style",Palatino,serif;line-height:1.1;}
+.map-prov{font-size:18px;font-weight:700;letter-spacing:.08em;color:#f7e7a6;text-shadow:0 0 3px #1a0b1c,0 0 6px #1a0b1c,1px 1px 0 #1a0b1c;}
+.map-city{font-size:16px;font-weight:700;color:#241018;background:rgba(244,235,212,.9);border:1px solid #c9a227;border-radius:4px;padding:1px 5px;transform:translate(-50%,-140%);}
+.map-city::before{content:"";display:inline-block;width:7px;height:7px;margin-right:4px;border-radius:50%;background:#c9a227;border:1px solid #5b1a5e;vertical-align:middle;}
+.atlas .hotspot.picked::after{top:auto;bottom:4px;}

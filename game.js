@@ -503,30 +503,42 @@
 
   function atlasMap() {
     var zones = [
-      { id: "italy", label: "Italy", left: 36, top: 20, width: 13, height: 30 },
-      { id: "danube", label: "Balkans", left: 46, top: 2, width: 22, height: 42 },
-      { id: "persia", label: "Persian frontier", left: 78, top: 8, width: 20, height: 46 },
-      { id: "egypt", label: "Egypt", left: 56, top: 68, width: 26, height: 26 },
-      { id: "africa", label: "North Africa", left: 16, top: 46, width: 34, height: 24 }
+      { id: "italy", label: "Italy", left: 37, top: 25, width: 14, height: 34 },
+      { id: "danube", label: "Balkans", left: 48, top: 18, width: 14, height: 30 },
+      { id: "persia", label: "Persian frontier", left: 78, top: 22, width: 18, height: 42 },
+      { id: "egypt", label: "Egypt", left: 62, top: 70, width: 16, height: 22 },
+      { id: "africa", label: "North Africa", left: 10, top: 50, width: 36, height: 20 }
+    ];
+    var provinces = [
+      { name: "ITALY", left: 45, top: 41 },
+      { name: "BALKANS", left: 53, top: 27 },
+      { name: "PERSIA", left: 89, top: 50 },
+      { name: "EGYPT", left: 72, top: 86 },
+      { name: "NORTH AFRICA", left: 22, top: 61 },
+      { name: "VISIGOTHS", left: 15, top: 36 }
     ];
     var cities = [
-      { name: "Rome", left: 39, top: 34 },
-      { name: "Constantinople", left: 63, top: 22 },
-      { name: "Carthage", left: 26, top: 56 },
-      { name: "Alexandria", left: 61, top: 76 },
-      { name: "Antioch", left: 78, top: 54 }
+      { name: "Constantinople", left: 65, top: 37 },
+      { name: "Rome", left: 41, top: 37 },
+      { name: "Carthage", left: 38, top: 57 },
+      { name: "Alexandria", left: 67, top: 74 },
+      { name: "Antioch", left: 78, top: 53 }
     ];
     var hotspots = zones.map(function (zone) {
       var picked = state.mapRegion === zone.id ? " picked" : "";
       return '<button type="button" class="hotspot' + picked + '" data-region="' + zone.id + '" aria-label="' + zone.label + '" style="left:' + zone.left + "%;top:" + zone.top + "%;width:" + zone.width + "%;height:" + zone.height + '%"></button>';
     }).join("");
+    var plabels = provinces.map(function (p) {
+      return '<span class="map-prov" style="left:' + p.left + "%;top:" + p.top + '%">' + p.name + "</span>";
+    }).join("");
     var marks = cities.map(function (city) {
-      return '<span class="atlas-city" style="left:' + city.left + "%;top:" + city.top + '%">' + city.name + "</span>";
+      return '<span class="map-city" style="left:' + city.left + "%;top:" + city.top + '%">' + city.name + "</span>";
     }).join("");
     return '<div class="atlas-scroll"><div class="atlas">' +
-      '<img src="img/empire-map.jpg" alt="Europe and the East Roman Empire, 533 to 600, from Shepherd’s Historical Atlas">' +
-      hotspots + "</div></div>" + '<p class="atlas-hint">Swipe the map sideways to see the whole Empire.</p>';
+      '<img src="img/empire-mosaic.jpg" alt="Mosaic map of the Eastern Roman Empire under Justinian">' +
+      plabels + marks + hotspots + "</div></div>" + '<p class="atlas-hint">Swipe the map sideways to see the whole Empire.</p>';
   }
+
 
   function provinceButtons() {
     var provinces = [
