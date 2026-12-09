@@ -579,23 +579,87 @@ html, body { height: auto; overflow-y: auto; overflow-x: hidden; }
   cursor: pointer;
 }
 
-.region rect {
-  fill: #6b4423;
-  stroke: #c9a227;
-  stroke-width: 2;
+.sea {
+  fill: #123056;
 }
 
-.region.picked rect {
+.land-shape {
+  fill: #dcc48a;
+  stroke: #8a6230;
+  stroke-width: 1.2;
+}
+
+.region path {
+  fill: #e6d2a2;
+  stroke: #8a6230;
+  stroke-width: 1.6;
+  cursor: pointer;
+}
+
+.region.picked path {
   fill: #5b1a5e;
-  stroke-width: 4;
+  stroke: #c9a227;
+  stroke-width: 2.5;
 }
 
 .region text {
+  fill: #241018;
+  font-size: 18px;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.region.picked text {
+  fill: #f6f0e0;
+}
+
+.nile {
+  stroke: #123056;
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.city circle {
+  fill: #c9a227;
+  stroke: #f6f0e0;
+  stroke-width: 1.5;
+}
+
+.city line {
+  stroke: #c9a227;
+  stroke-width: 1.5;
+}
+
+.city-label {
   fill: #f6f0e0;
   font-size: 16px;
   font-family: "Segoe UI", system-ui, sans-serif;
   font-weight: 700;
   pointer-events: none;
+}
+
+.province-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.province-btn {
+  min-height: 52px;
+  font-size: 16px;
+  line-height: 1.25;
+  color: #f6f0e0;
+  background: #6b4423;
+  border: 2px solid #c9a227;
+  border-radius: 12px;
+  padding: 8px;
+  touch-action: manipulation;
+}
+
+.province-btn.picked {
+  background: #5b1a5e;
 }
 
 .map-status {
