@@ -207,20 +207,38 @@
   function continueFromNote() {
     if (state.phase !== "note") return;
     state.yearsRuled += 1;
+    state.didSeason = false;
+    state.didMap = false;
+    state.didRace = false;
+    nextInterlude();
+    render();
+  }
+
+  function nextInterlude() {
     if (state.ending) {
       state.phase = "end";
-    } else if (state.yearsRuled % 3 === 0) {
+      return;
+    }
+    if (state.yearsRuled % 3 === 0 && !state.didSeason) {
+      state.didSeason = true;
       state.phase = "season";
       state.seasonTax = null;
       state.seasonFocus = null;
       state.seasonResult = null;
-    } else if (state.yearsRuled % 5 === 0) {
-      openRace();
-    } else {
-      drawNext();
-      state.phase = "play";
+      return;
     }
-    render();
+    if (state.yearsRuled % 4 === 0 && !state.didMap) {
+      state.didMap = true;
+      openMap();
+      return;
+    }
+    if (state.yearsRuled % 5 === 0 && !state.didRace) {
+      state.didRace = true;
+      openRace();
+      return;
+    }
+    drawNext();
+    state.phase = "play";
   }
 
   function seasonEffects() {
@@ -263,12 +281,7 @@
 
   function continueFromSeason() {
     if (state.phase !== "season" || !state.seasonResult) return;
-    if (state.ending) state.phase = "end";
-    else if (state.yearsRuled % 5 === 0) openRace();
-    else {
-      drawNext();
-      state.phase = "play";
-    }
+    nextInterlude();
     render();
   }
 
@@ -389,12 +402,131 @@
   function continueFromRace() {
     if (state.phase !== "race" || state.raceStage !== "done") return;
     stopRace();
-    if (state.ending) state.phase = "end";
-    else {
-      drawNext();
-      state.phase = "play";
-    }
+    nextInterlude();
     render();
+  }
+
+  var MAP_REGIONS = [
+    { id: "italy", name: "Italy", at: "in Italy", threats: ["Ostrogoths hold Italy.", "Ostrogoth bands raid the Italian cities."], note: "Belisarius took Rome from the Ostrogoths in 536." },
+    { id: "africa", name: "North Africa", at: "in North Africa", threats: ["Vandals still trouble North Africa.", "Moors raid the African coast."], note: "Belisarius retook North Africa in 533." },
+    { id: "egypt", name: "Egypt", at: "in Egypt", threats: ["A grain riot shakes Egypt.", "Alexandria is short of grain, and the crowd is angry."], note: "Grain ships from Egypt fed Constantinople." },
+    { id: "danube", name: "the Balkans", at: "in the Balkans", threats: ["Slavs press the Danube.", "Slav raiders are across the Danube."], note: "The Danube frontier was held by farmer-soldiers in the forts." },
+    { id: "persia", name: "the Persian frontier", at: "on the Persian frontier", threats: ["Persians gather on the eastern frontier.", "A Persian army watches the frontier."], note: "Rome and Persia bought peace with gold for centuries." }
+  ];
+
+  function mapRegionById(id) {
+    var i;
+    for (i = 0; i < MAP_REGIONS.length; i++) {
+      if (MAP_REGIONS[i].id === id) return MAP_REGIONS[i];
+    }
+    return null;
+  }
+
+  function openMap() {
+    state.phase = "map";
+    state.mapStage = "choose";
+    state.mapRegion = null;
+    state.mapResult = null;
+    state.mapNote = null;
+    state.mapThreats = {};
+    MAP_REGIONS.forEach(function (region) {
+      state.mapThreats[region.id] = region.threats[Math.floor(Math.random() * region.threats.length)];
+    });
+  }
+
+  function applyMap(action) {
+    if (state.phase !== "map" || state.mapStage !== "choose" || !state.mapRegion) return;
+    var region = mapRegionById(state.mapRegion);
+    var effects = { treasury: -8, army: 0, church: 0, people: 0 };
+    var line;
+    if (action === "army") {
+      if (Math.random() < 0.6) {
+        effects.army = 8;
+        effects.people = 8;
+        line = "The army restores order " + region.at + ". Treasury −8, Army +8, People +8.";
+      } else {
+        effects.army = -8;
+        line = "The army is beaten " + region.at + ". Treasury −8, Army −8.";
+      }
+    } else {
+      var roll = Math.random();
+      if (roll < 0.4) {
+        effects.people = 8;
+        line = "The envoy's gold brings quiet " + region.at + ". Treasury −8, People +8.";
+      } else if (roll < 0.8) {
+        effects.church = 8;
+        line = "The envoy's gold brings quiet " + region.at + ". Treasury −8, Church +8.";
+      } else {
+        line = "The gold never arrives " + region.at + ". Treasury −8.";
+      }
+    }
+    var meters = {};
+    METERS.forEach(function (key) {
+      meters[key] = Math.max(0, Math.min(100, state.meters[key] + effects[key]));
+    });
+    state.ending = endingFor(effects);
+    state.meters = meters;
+    state.mapResult = line;
+    state.mapNote = region.note;
+    state.mapStage = "done";
+    render();
+  }
+
+  function continueFromMap() {
+    if (state.phase !== "map" || state.mapStage !== "done") return;
+    nextInterlude();
+    render();
+  }
+
+  function mapSvg() {
+    var boxes = [
+      { id: "danube", x: 70, y: 12, w: 180, h: 68, lines: ["Danube"] },
+      { id: "italy", x: 12, y: 92, w: 124, h: 80, lines: ["Italy"] },
+      { id: "persia", x: 184, y: 92, w: 124, h: 80, lines: ["Persian", "frontier"] },
+      { id: "africa", x: 12, y: 184, w: 144, h: 64, lines: ["North", "Africa"] },
+      { id: "egypt", x: 168, y: 184, w: 140, h: 64, lines: ["Egypt"] }
+    ];
+    var shapes = boxes.map(function (box) {
+      var picked = state.mapRegion === box.id ? " picked" : "";
+      var text = box.lines.map(function (line, index) {
+        var y = box.y + box.h / 2 + (index - (box.lines.length - 1) / 2) * 18;
+        return '<text x="' + (box.x + box.w / 2) + '" y="' + y + '" text-anchor="middle" dominant-baseline="middle">' + line + "</text>";
+      }).join("");
+      return '<g class="region' + picked + '" data-region="' + box.id + '">' +
+        '<rect x="' + box.x + '" y="' + box.y + '" width="' + box.w + '" height="' + box.h + '" rx="8"/>' +
+        text + "</g>";
+    }).join("");
+    return '<svg class="empire-map" viewBox="0 0 320 260" role="group" aria-label="Map of the empire">' +
+      '<rect width="320" height="260" rx="12" fill="#16325c"/>' + shapes + "</svg>";
+  }
+
+  function mapMarkup() {
+    var region = mapRegionById(state.mapRegion);
+    var body;
+    var action;
+    if (state.mapStage === "done") {
+      body =
+        '<p class="note-kicker">Empire</p>' +
+        '<h2 class="note-choice">' + esc(state.mapResult) + "</h2>" +
+        '<p class="season-result">' + esc(state.mapNote) + "</p>";
+      action = '<button type="button" class="wide-btn" data-action="map-continue">' +
+        (state.ending ? "See how the reign ends" : "Continue") + "</button>";
+    } else {
+      var status = region ? state.mapThreats[region.id] : "Tap a province.";
+      var ready = state.mapRegion ? "" : " disabled";
+      body =
+        '<p class="note-kicker">Empire</p>' +
+        '<h2 class="note-choice">Choose one province</h2>' +
+        mapSvg() +
+        '<p class="map-status">' + esc(status) + "</p>";
+      action =
+        '<div class="map-actions">' +
+        '<button type="button" class="wide-btn" data-map-action="army"' + ready + ">Send army</button>" +
+        '<button type="button" class="wide-btn" data-map-action="envoy"' + ready + ">Send envoy with gold</button>" +
+        "</div>";
+    }
+    return headerMarkup() + metersMarkup() +
+      '<div class="stage"><article class="card">' + body + "</article>" + action + "</div>";
   }
 
   function raceMarkup() {
@@ -602,6 +734,7 @@
     if (state.phase === "end") app.innerHTML = endMarkup();
     else if (state.phase === "note") app.innerHTML = noteMarkup();
     else if (state.phase === "season") app.innerHTML = seasonMarkup();
+    else if (state.phase === "map") app.innerHTML = mapMarkup();
     else if (state.phase === "race") {
       app.innerHTML = raceMarkup();
       if (state.raceStage === "run") startRaceLoop();
@@ -664,6 +797,21 @@
     }
     if (event.target.closest("[data-action='race-continue']")) {
       continueFromRace();
+      return;
+    }
+    var regionBtn = event.target.closest("[data-region]");
+    if (regionBtn && state.phase === "map" && state.mapStage === "choose") {
+      state.mapRegion = regionBtn.getAttribute("data-region");
+      render();
+      return;
+    }
+    var mapAction = event.target.closest("[data-map-action]");
+    if (mapAction && state.phase === "map" && state.mapStage === "choose") {
+      applyMap(mapAction.getAttribute("data-map-action"));
+      return;
+    }
+    if (event.target.closest("[data-action='map-continue']")) {
+      continueFromMap();
       return;
     }
     if (event.target.closest("[data-action='again']")) startGame();
@@ -759,6 +907,11 @@
         event.preventDefault();
         continueFromRace();
       }
+      return;
+    }
+    if (state.phase === "map" && state.mapStage === "done" && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      continueFromMap();
       return;
     }
     if (state.phase === "end" && event.key === "Enter") {
