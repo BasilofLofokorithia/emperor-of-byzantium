@@ -1,6 +1,17 @@
 (function () {
   var START_YEAR = 527;
   var METERS = ["treasury", "army", "church", "people"];
+  var TAXES = {
+    low: { label: "Low", effects: { treasury: -8, army: 0, church: 0, people: 8 } },
+    normal: { label: "Normal", effects: { treasury: 0, army: 0, church: 0, people: 0 } },
+    high: { label: "High", effects: { treasury: 16, army: 0, church: 0, people: -8 } }
+  };
+  var FOCUSES = {
+    army: { label: "Army", effects: { treasury: -8, army: 8, church: 0, people: 0 } },
+    church: { label: "Church", effects: { treasury: -8, army: 0, church: 8, people: 0 } },
+    people: { label: "Public works", effects: { treasury: -8, army: 0, church: 0, people: 8 } },
+    save: { label: "Save", effects: { treasury: 8, army: 0, church: 0, people: 0 } }
+  };
   var METER_LABELS = {
     treasury: "Treasury",
     army: "Army",
@@ -112,7 +123,10 @@
       phase: "play",
       side: null,
       ending: null,
-      locked: false
+      locked: false,
+      seasonTax: null,
+      seasonFocus: null,
+      seasonResult: null
     };
     state.card = state.deck.pop();
     render();
@@ -194,7 +208,60 @@
     state.yearsRuled += 1;
     if (state.ending) {
       state.phase = "end";
+    } else if (state.yearsRuled % 3 === 0) {
+      state.phase = "season";
+      state.seasonTax = null;
+      state.seasonFocus = null;
+      state.seasonResult = null;
     } else {
+      drawNext();
+      state.phase = "play";
+    }
+    render();
+  }
+
+  function seasonEffects() {
+    var tax = TAXES[state.seasonTax].effects;
+    var focus = FOCUSES[state.seasonFocus].effects;
+    var effects = {};
+    METERS.forEach(function (key) {
+      effects[key] = tax[key] + focus[key];
+    });
+    return effects;
+  }
+
+  function seasonLine(effects) {
+    var focusBit = state.seasonFocus === "save"
+      ? "saved to the treasury"
+      : "spent on " + (state.seasonFocus === "people" ? "public works" : "the " + state.seasonFocus);
+    var parts = METERS.filter(function (key) {
+      return effects[key] !== 0;
+    }).map(function (key) {
+      var amount = effects[key];
+      var shown = amount > 0 ? "+" + amount : "−" + Math.abs(amount);
+      return METER_LABELS[key] + " " + shown;
+    });
+    return TAXES[state.seasonTax].label + " tax, " + focusBit + ". " + parts.join(", ") + ".";
+  }
+
+  function applySeason() {
+    if (state.phase !== "season" || state.seasonResult) return;
+    if (!state.seasonTax || !state.seasonFocus) return;
+    var effects = seasonEffects();
+    var meters = {};
+    METERS.forEach(function (key) {
+      meters[key] = Math.max(0, Math.min(100, state.meters[key] + effects[key]));
+    });
+    state.ending = endingFor(effects);
+    state.meters = meters;
+    state.seasonResult = seasonLine(effects);
+    render();
+  }
+
+  function continueFromSeason() {
+    if (state.phase !== "season" || !state.seasonResult) return;
+    if (state.ending) state.phase = "end";
+    else {
       drawNext();
       state.phase = "play";
     }
@@ -333,9 +400,42 @@
     );
   }
 
+  function pickButtons(group, selected, attr) {
+    return Object.keys(group).map(function (id) {
+      var picked = selected === id ? " picked" : "";
+      return '<button type="button" class="pick' + picked + '" data-' + attr + '="' + id + '">' +
+        esc(group[id].label) + "</button>";
+    }).join("");
+  }
+
+  function seasonMarkup() {
+    var body;
+    var action;
+    if (state.seasonResult) {
+      body = '<p class="note-kicker">Season</p><p class="season-result">' + esc(state.seasonResult) + "</p>";
+      action = '<button type="button" class="wide-btn" data-action="season-continue">' +
+        (state.ending ? "See how the reign ends" : "Continue") + "</button>";
+    } else {
+      body =
+        '<p class="note-kicker">Season</p>' +
+        '<h2 class="note-choice">Set the tax and the spending</h2>' +
+        '<div class="season-body">' +
+        '<p class="season-label">Tax</p>' +
+        '<div class="picks picks-3">' + pickButtons(TAXES, state.seasonTax, "tax") + "</div>" +
+        '<p class="season-label">Spending</p>' +
+        '<div class="picks picks-2">' + pickButtons(FOCUSES, state.seasonFocus, "focus") + "</div>" +
+        "</div>";
+      action = '<button type="button" class="wide-btn" data-action="season-decide"' +
+        (state.seasonTax && state.seasonFocus ? "" : " disabled") + ">Decide</button>";
+    }
+    return headerMarkup() + metersMarkup() +
+      '<div class="stage"><article class="card">' + body + "</article>" + action + "</div>";
+  }
+
   function render() {
     if (state.phase === "end") app.innerHTML = endMarkup();
     else if (state.phase === "note") app.innerHTML = noteMarkup();
+    else if (state.phase === "season") app.innerHTML = seasonMarkup();
     else app.innerHTML = playMarkup();
   }
 
@@ -360,6 +460,26 @@
     }
     if (event.target.closest("[data-action='continue']")) {
       continueFromNote();
+      return;
+    }
+    var taxBtn = event.target.closest("[data-tax]");
+    if (taxBtn && state.phase === "season" && !state.seasonResult) {
+      state.seasonTax = taxBtn.getAttribute("data-tax");
+      render();
+      return;
+    }
+    var focusBtn = event.target.closest("[data-focus]");
+    if (focusBtn && state.phase === "season" && !state.seasonResult) {
+      state.seasonFocus = focusBtn.getAttribute("data-focus");
+      render();
+      return;
+    }
+    if (event.target.closest("[data-action='season-decide']")) {
+      applySeason();
+      return;
+    }
+    if (event.target.closest("[data-action='season-continue']")) {
+      continueFromSeason();
       return;
     }
     if (event.target.closest("[data-action='again']")) startGame();
@@ -439,6 +559,12 @@
     if (state.phase === "note" && (event.key === "Enter" || event.key === " " || event.key === "ArrowRight" || event.key === "ArrowLeft")) {
       event.preventDefault();
       continueFromNote();
+      return;
+    }
+    if (state.phase === "season" && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      if (state.seasonResult) continueFromSeason();
+      else applySeason();
       return;
     }
     if (state.phase === "end" && event.key === "Enter") {

@@ -310,6 +310,63 @@ h1 {
   transform: scale(0.99);
 }
 
+.wide-btn:disabled {
+  opacity: 0.45;
+}
+
+.season-body {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.season-label {
+  margin: 12px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--porphyry);
+}
+
+.season-result {
+  margin: 12px 0 0;
+  font-size: 18px;
+}
+
+.picks {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.picks-3 {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.picks-2 {
+  grid-template-columns: 1fr 1fr;
+}
+
+.pick {
+  min-height: 52px;
+  font-size: 16px;
+  line-height: 1.25;
+  color: var(--text);
+  background: var(--blue-mid);
+  border: 2px solid var(--gold);
+  border-radius: 12px;
+  padding: 8px;
+  touch-action: manipulation;
+}
+
+.pick.picked {
+  background: var(--porphyry);
+}
+
+.pick:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
 .ending {
   flex: 1;
   min-height: 0;
