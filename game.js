@@ -1,0 +1,456 @@
+(function () {
+  var START_YEAR = 527;
+  var METERS = ["treasury", "army", "church", "people"];
+  var METER_LABELS = {
+    treasury: "Treasury",
+    army: "Army",
+    church: "Church",
+    people: "People"
+  };
+  var ENDINGS = {
+    treasury: {
+      empty: {
+        title: "Bankruptcy",
+        text: "The treasury is empty; the court hands the crown to a richer man."
+      },
+      full: {
+        title: "The Miser",
+        text: "You hoard gold while the empire starves; the people rise."
+      }
+    },
+    army: {
+      empty: {
+        title: "No Swords Left",
+        text: "A usurper walks into the palace unopposed."
+      },
+      full: {
+        title: "The Generals Rule",
+        text: "The army that loves you decides it no longer needs you."
+      }
+    },
+    church: {
+      empty: {
+        title: "Excommunicated",
+        text: "The Patriarch declares you unfit; the people abandon you."
+      },
+      full: {
+        title: "The Patriarch Rules",
+        text: "The church grows so strong the emperor becomes its servant."
+      }
+    },
+    people: {
+      empty: {
+        title: "The Mob",
+        text: "The capital rises; the palace burns."
+      },
+      full: {
+        title: "The Mob Rules",
+        text: "The crowd that adored you now rules in your name, and you are no longer needed."
+      }
+    }
+  };
+  var PORTRAITS = {
+    "General Nikephoros": { initials: "GN", shape: "shield", color: "#5B1A5E" },
+    "Prefect of the City": { initials: "PC", shape: "circle", color: "#1E3A5F" },
+    "A bishop": { initials: "B", shape: "diamond", color: "#5B1A5E" },
+    "The Harbourmaster": { initials: "H", shape: "circle", color: "#1A4A6A" },
+    "The Imperial Architect": { initials: "IA", shape: "square", color: "#6B4A1B" },
+    "Your generals": { initials: "YG", shape: "shield", color: "#3E2A5C" },
+    "Master of the Mint": { initials: "MM", shape: "square", color: "#6B4A1B" },
+    "A border commander": { initials: "BC", shape: "shield", color: "#1E3A5F" },
+    "The Patriarch": { initials: "P", shape: "diamond", color: "#5B1A5E" },
+    "A Hunnic captain": { initials: "HC", shape: "circle", color: "#3E2A5C" }
+  };
+
+  var app = document.getElementById("app");
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var state = {};
+  var drag = null;
+  var timer = 0;
+  var presented = true;
+
+  function esc(value) {
+    return String(value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function shuffle(list, avoidId) {
+    var deck = list.slice();
+    var i;
+    for (i = deck.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = deck[i];
+      deck[i] = deck[j];
+      deck[j] = tmp;
+    }
+    if (avoidId && deck.length > 1 && deck[deck.length - 1].id === avoidId) {
+      var swap = deck[0];
+      deck[0] = deck[deck.length - 1];
+      deck[deck.length - 1] = swap;
+    }
+    return deck;
+  }
+
+  function drawNext() {
+    var avoid = state.card ? state.card.id : null;
+    if (state.deck.length === 0) state.deck = shuffle(window.CARDS, avoid);
+    state.card = state.deck.pop();
+  }
+
+  function startGame() {
+    window.clearTimeout(timer);
+    drag = null;
+    presented = true;
+    state = {
+      meters: { treasury: 50, army: 50, church: 50, people: 50 },
+      yearsRuled: 0,
+      deck: shuffle(window.CARDS, null),
+      card: null,
+      phase: "play",
+      side: null,
+      ending: null,
+      locked: false
+    };
+    state.card = state.deck.pop();
+    render();
+  }
+
+  function endingFor(effects) {
+    var best = null;
+    METERS.forEach(function (key) {
+      var raw = state.meters[key] + effects[key];
+      var dir = null;
+      var over = 0;
+      if (raw <= 0) {
+        dir = "empty";
+        over = -raw;
+      } else if (raw >= 100) {
+        dir = "full";
+        over = raw - 100;
+      }
+      if (!dir) return;
+      if (!best || over > best.over) best = { key: key, dir: dir, over: over };
+    });
+    if (!best) return null;
+    var found = ENDINGS[best.key][best.dir];
+    return { meter: best.key, title: found.title, text: found.text };
+  }
+
+  function resolve(side) {
+    var effects = state.card[side].effects;
+    var meters = {};
+    METERS.forEach(function (key) {
+      var raw = state.meters[key] + effects[key];
+      meters[key] = Math.max(0, Math.min(100, raw));
+    });
+    return { side: side, meters: meters, ending: endingFor(effects) };
+  }
+
+  function present(result) {
+    if (presented) return;
+    presented = true;
+    state.meters = result.meters;
+    state.ending = result.ending;
+    state.side = result.side;
+    state.locked = false;
+    if (state.card.note) {
+      state.phase = "note";
+    } else {
+      state.yearsRuled += 1;
+      if (state.ending) state.phase = "end";
+      else {
+        drawNext();
+        state.phase = "play";
+      }
+    }
+    render();
+  }
+
+  function choose(side) {
+    if (state.phase !== "play" || state.locked) return;
+    if (!state.card || !state.card[side]) return;
+    state.locked = true;
+    presented = false;
+    drag = null;
+    var cardEl = app.querySelector(".card");
+    if (cardEl && cardEl.style.transform.indexOf("130%") === -1) {
+      cardEl.style.transform = side === "left"
+        ? "translateX(-130%) rotate(-10deg)"
+        : "translateX(130%) rotate(10deg)";
+    }
+    clearArmed();
+    var result = resolve(side);
+    window.clearTimeout(timer);
+    timer = window.setTimeout(function () {
+      present(result);
+    }, reduceMotion ? 0 : 180);
+  }
+
+  function continueFromNote() {
+    if (state.phase !== "note") return;
+    state.yearsRuled += 1;
+    if (state.ending) {
+      state.phase = "end";
+    } else {
+      drawNext();
+      state.phase = "play";
+    }
+    render();
+  }
+
+  function yearNumber() {
+    return START_YEAR + state.yearsRuled;
+  }
+
+  function reignPhrase() {
+    if (state.yearsRuled === 0) return "Your coronation year";
+    if (state.yearsRuled === 1) return "1 year on the throne";
+    return state.yearsRuled + " years on the throne";
+  }
+
+  function portraitMarkup(petitioner) {
+    var info = PORTRAITS[petitioner] || { initials: "?", shape: "circle", color: "#1E3A5F" };
+    var shape = "";
+    if (info.shape === "shield") {
+      shape = '<path d="M40 6 L70 18 V42 C70 58 40 74 40 74 C40 74 10 58 10 42 V18 Z" fill="' + info.color + '" stroke="#C9A227" stroke-width="3"/>';
+    } else if (info.shape === "diamond") {
+      shape = '<polygon points="40,4 74,40 40,76 6,40" fill="' + info.color + '" stroke="#C9A227" stroke-width="3"/>';
+    } else if (info.shape === "square") {
+      shape = '<rect x="8" y="8" width="64" height="64" rx="8" fill="' + info.color + '" stroke="#C9A227" stroke-width="3"/>';
+    } else {
+      shape = '<circle cx="40" cy="40" r="32" fill="' + info.color + '" stroke="#C9A227" stroke-width="3"/>';
+    }
+    return (
+      '<svg class="portrait" viewBox="0 0 80 80" aria-hidden="true">' +
+      shape +
+      '<text x="40" y="42" text-anchor="middle" dominant-baseline="middle" fill="#F6F0E0" font-size="22" font-family="Georgia, serif" font-weight="700">' +
+      esc(info.initials) +
+      "</text></svg>"
+    );
+  }
+
+  function metersMarkup() {
+    return (
+      '<div class="meters">' +
+      METERS.map(function (key) {
+        var value = state.meters[key];
+        var danger = value <= 20 || value >= 80 ? " is-danger" : "";
+        return (
+          '<div class="meter' + danger + '" role="img" aria-label="' + METER_LABELS[key] + " " + value + '">' +
+          '<span class="meter-name">' + METER_LABELS[key] + "</span>" +
+          '<div class="meter-row">' +
+          '<div class="meter-track"><div class="meter-fill" style="width:' + value + '%"></div></div>' +
+          '<span class="meter-value">' + value + "</span>" +
+          "</div></div>"
+        );
+      }).join("") +
+      "</div>"
+    );
+  }
+
+  function headerMarkup() {
+    return (
+      '<header class="top">' +
+      '<p class="eyebrow">The Emperor of Byzantium</p>' +
+      "<h1>Justinian</h1>" +
+      '<p class="yearline">Year ' + yearNumber() + " · " + esc(reignPhrase()) + "</p>" +
+      "</header>"
+    );
+  }
+
+  function playMarkup() {
+    var card = state.card;
+    return (
+      headerMarkup() +
+      metersMarkup() +
+      '<div class="stage">' +
+      '<article class="card" data-card-id="' + esc(card.id) + '">' +
+      portraitMarkup(card.petitioner) +
+      '<h2 class="petitioner">' + esc(card.petitioner) + "</h2>" +
+      '<p class="dilemma">' + esc(card.text) + "</p>" +
+      "</article>" +
+      '<div class="choices">' +
+      '<button type="button" class="choice choice-left" data-choice="left">' +
+      '<svg class="choice-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19" fill="none" stroke="#C9A227" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+      '<span class="choice-label">' + esc(card.left.label) + "</span>" +
+      "</button>" +
+      '<button type="button" class="choice choice-right" data-choice="right">' +
+      '<svg class="choice-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 L16 12 L9 19" fill="none" stroke="#C9A227" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+      '<span class="choice-label">' + esc(card.right.label) + "</span>" +
+      "</button>" +
+      "</div>" +
+      '<p class="hint">Swipe, tap, or press an arrow key.</p>' +
+      "</div>"
+    );
+  }
+
+  function noteMarkup() {
+    var card = state.card;
+    var choice = card[state.side];
+    var rows = METERS.filter(function (key) {
+      return choice.effects[key] !== 0;
+    }).map(function (key) {
+      var amount = choice.effects[key];
+      var cls = amount > 0 ? "delta-up" : "delta-down";
+      var shown = amount > 0 ? "+" + amount : "−" + Math.abs(amount);
+      return "<li><span>" + METER_LABELS[key] + '</span><span class="' + cls + '">' + shown + "</span></li>";
+    }).join("");
+
+    return (
+      headerMarkup() +
+      metersMarkup() +
+      '<div class="stage">' +
+      '<article class="card note-card">' +
+      '<p class="note-kicker">You chose</p>' +
+      '<h2 class="note-choice">' + esc(choice.label) + "</h2>" +
+      '<ul class="deltas">' + rows + "</ul>" +
+      '<p class="note-text">' + esc(card.note) + "</p>" +
+      "</article>" +
+      '<button type="button" class="wide-btn" data-action="continue">' +
+      (state.ending ? "See how the reign ends" : "Continue") +
+      "</button>" +
+      "</div>"
+    );
+  }
+
+  function endMarkup() {
+    var endYear = START_YEAR + state.yearsRuled - 1;
+    var span = state.yearsRuled <= 1 ? String(START_YEAR) : START_YEAR + "–" + endYear;
+    var ruled = state.yearsRuled === 1 ? "1 year ruled" : state.yearsRuled + " years ruled";
+    return (
+      '<section class="ending">' +
+      '<p class="eyebrow">The reign is over</p>' +
+      '<p class="score">' + esc(ruled) + "</p>" +
+      '<p class="span">' + esc(span) + "</p>" +
+      '<h1 class="ending-title">' + esc(state.ending.title) + "</h1>" +
+      '<p class="ending-text">' + esc(state.ending.text) + "</p>" +
+      metersMarkup() +
+      '<button type="button" class="wide-btn" data-action="again">Play Again</button>' +
+      "</section>"
+    );
+  }
+
+  function render() {
+    if (state.phase === "end") app.innerHTML = endMarkup();
+    else if (state.phase === "note") app.innerHTML = noteMarkup();
+    else app.innerHTML = playMarkup();
+  }
+
+  function clearArmed() {
+    var armed = app.querySelectorAll(".choice.armed");
+    Array.prototype.forEach.call(armed, function (el) {
+      el.classList.remove("armed");
+    });
+  }
+
+  function setArmed(side) {
+    clearArmed();
+    var button = app.querySelector('[data-choice="' + side + '"]');
+    if (button) button.classList.add("armed");
+  }
+
+  app.addEventListener("click", function (event) {
+    var choiceBtn = event.target.closest("[data-choice]");
+    if (choiceBtn) {
+      choose(choiceBtn.getAttribute("data-choice"));
+      return;
+    }
+    if (event.target.closest("[data-action='continue']")) {
+      continueFromNote();
+      return;
+    }
+    if (event.target.closest("[data-action='again']")) startGame();
+  });
+
+  app.addEventListener("pointerdown", function (event) {
+    if (state.phase !== "play" || state.locked) return;
+    if (event.button !== undefined && event.button !== 0) return;
+    var card = event.target.closest(".card");
+    if (!card) return;
+    drag = {
+      card: card,
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      dx: 0,
+      horizontal: null
+    };
+  });
+
+  app.addEventListener("pointermove", function (event) {
+    if (!drag || event.pointerId !== drag.id) return;
+    var dx = event.clientX - drag.x;
+    var dy = event.clientY - drag.y;
+    if (drag.horizontal === null) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      drag.horizontal = Math.abs(dx) > Math.abs(dy);
+      if (drag.horizontal) {
+        drag.card.classList.add("is-dragging");
+        if (drag.card.setPointerCapture) drag.card.setPointerCapture(event.pointerId);
+      }
+    }
+    if (!drag.horizontal) return;
+    drag.dx = dx;
+    var rot = Math.max(-8, Math.min(8, dx / 24));
+    drag.card.style.transform = "translateX(" + dx + "px) rotate(" + rot + "deg)";
+    if (dx <= -24) setArmed("left");
+    else if (dx >= 24) setArmed("right");
+    else clearArmed();
+  });
+
+  function endDrag(event) {
+    if (!drag || (event && event.pointerId !== drag.id)) return;
+    var dx = drag.dx;
+    var card = drag.card;
+    var horizontal = drag.horizontal;
+    drag = null;
+    card.classList.remove("is-dragging");
+    clearArmed();
+    if (horizontal && dx <= -72) {
+      card.style.transform = "translateX(-130%) rotate(-10deg)";
+      choose("left");
+      return;
+    }
+    if (horizontal && dx >= 72) {
+      card.style.transform = "translateX(130%) rotate(10deg)";
+      choose("right");
+      return;
+    }
+    card.style.transform = "";
+  }
+
+  app.addEventListener("pointerup", endDrag);
+  app.addEventListener("pointercancel", endDrag);
+
+  document.addEventListener("keydown", function (event) {
+    if (state.phase === "play") {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        choose("left");
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        choose("right");
+      }
+      return;
+    }
+    if (state.phase === "note" && (event.key === "Enter" || event.key === " " || event.key === "ArrowRight" || event.key === "ArrowLeft")) {
+      event.preventDefault();
+      continueFromNote();
+      return;
+    }
+    if (state.phase === "end" && event.key === "Enter") {
+      event.preventDefault();
+      startGame();
+    }
+  });
+
+  if (!window.CARDS || !window.CARDS.length) {
+    app.innerHTML = '<p class="boot">The decision cards did not load.</p>';
+    return;
+  }
+
+  startGame();
+})();
