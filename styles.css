@@ -568,11 +568,82 @@ html, body { height: auto; overflow-y: auto; overflow-x: hidden; }
 .card .petitioner { text-align: center; padding-right: 0; min-height: 0; display: block; }
 .emperor-img { display: block; width: 120px; height: 160px; object-fit: cover; margin: 0 auto 8px; border-radius: 6px; border: 3px solid #C9A227; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
 
-.empire-map {
+.atlas {
+  position: relative;
+  margin-top: 8px;
+  border: 3px solid #c9a227;
+  border-radius: 8px;
+  line-height: 0;
+}
+
+.atlas img {
   display: block;
   width: 100%;
   height: auto;
-  margin-top: 8px;
+}
+
+.hotspot {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  touch-action: manipulation;
+}
+
+.hotspot.picked {
+  z-index: 2;
+  background: rgba(91, 26, 94, 0.34);
+  border: 3px solid #c9a227;
+  box-shadow: 0 0 0 2px #5b1a5e;
+}
+
+.hotspot.picked::after {
+  content: attr(aria-label);
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  transform: translateX(-50%);
+  font-family: Georgia, "Iowan Old Style", Palatino, "Palatino Linotype", serif;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #241018;
+  background: #f4ebd4;
+  border: 2px solid #c9a227;
+  border-radius: 4px;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+
+.atlas-city {
+  position: absolute;
+  transform: translate(-50%, -120%);
+  font-family: Georgia, "Iowan Old Style", Palatino, "Palatino Linotype", serif;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #241018;
+  background: rgba(244, 235, 212, 0.92);
+  border: 1px solid #c9a227;
+  border-radius: 4px;
+  padding: 1px 5px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.atlas-city::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: #5b1a5e;
+  border: 1px solid #c9a227;
+  vertical-align: middle;
 }
 
 .region {
@@ -724,3 +795,9 @@ header.top{text-align:center;}
   display: grid;
   gap: 8px;
 }
+
+/* Atlas size */
+.atlas-scroll{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;margin-top:8px;border:3px solid #c9a227;border-radius:8px;}
+.atlas-scroll .atlas{width:640px;margin:0;border:none;border-radius:0;}
+.atlas-city{display:none;}
+.atlas-hint{margin:4px 0 0;font-size:16px;font-style:italic;text-align:center;}

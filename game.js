@@ -501,31 +501,31 @@
     render();
   }
 
-  function mapSvg() {
-    function region(id, path, label, x, y) {
-      var picked = state.mapRegion === id ? " picked" : "";
-      return '<g class="region' + picked + '" data-region="' + id + '">' +
-        '<path d="' + path + '"/>' +
-        '<text x="' + x + '" y="' + y + '" text-anchor="middle">' + label + "</text></g>";
-    }
-    return '<svg class="empire-map" viewBox="0 0 360 280" role="group" aria-label="Map of the empire">' +
-      '<rect class="sea" width="360" height="280" rx="12"/>' +
-      '<path class="land-shape" d="M 232 70 C 258 52, 300 48, 318 66 C 332 82, 326 104, 304 114 C 278 124, 250 112, 236 94 C 228 84, 226 76, 232 70 Z"/>' +
-      '<path class="land-shape" d="M 300 116 C 318 122, 326 146, 316 168 C 308 184, 292 180, 290 162 C 288 142, 292 124, 300 116 Z"/>' +
-      '<path class="land-shape" d="M 196 162 C 220 156, 228 166, 206 172 C 186 176, 180 166, 196 162 Z"/>' +
-      '<path class="land-shape" d="M 286 148 C 304 144, 310 154, 294 158 C 278 162, 274 152, 286 148 Z"/>' +
-      '<path class="land-shape" d="M 108 176 C 124 170, 132 182, 118 188 C 104 194, 96 184, 108 176 Z"/>' +
-      region("italy", "M 58 40 C 86 30, 104 46, 98 66 C 92 86, 108 100, 102 122 C 98 140, 114 154, 122 168 C 114 178, 98 170, 94 156 C 90 146, 80 152, 72 166 C 62 174, 50 160, 56 142 C 62 118, 44 100, 42 78 C 40 56, 44 44, 58 40 Z", "Italy", 78, 108) +
-      region("danube", "M 132 26 C 168 16, 206 22, 214 46 C 220 62, 204 76, 184 80 C 176 104, 170 132, 162 158 C 154 142, 148 112, 136 88 C 122 66, 116 42, 132 26 Z", "Balkans", 170, 58) +
-      region("persia", "M 312 46 C 340 38, 352 58, 348 86 C 344 112, 326 124, 310 112 C 296 100, 294 68, 312 46 Z", "Persia", 326, 82) +
-      region("egypt", "M 286 186 C 318 176, 348 188, 352 214 C 356 240, 330 258, 300 254 C 276 250, 266 222, 278 202 C 282 192, 282 188, 286 186 Z", "Egypt", 318, 222) +
-      '<path class="nile" d="M 318 200 C 314 220, 308 238, 304 254" fill="none"/>' +
-      region("africa", "M 22 198 C 70 182, 140 176, 200 184 C 236 190, 258 184, 270 200 C 250 218, 180 230, 90 232 C 36 234, 14 218, 18 204 C 20 198, 20 198, 22 198 Z", "Africa", 130, 212) +
-      '<g class="city" aria-hidden="true">' +
-      '<line x1="230" y1="36" x2="230" y2="68" />' +
-      '<circle cx="230" cy="74" r="5"/>' +
-      '<text class="city-label" x="230" y="28" text-anchor="middle">Constantinople</text>' +
-      "</g></svg>";
+  function atlasMap() {
+    var zones = [
+      { id: "italy", label: "Italy", left: 36, top: 20, width: 13, height: 30 },
+      { id: "danube", label: "Balkans", left: 46, top: 2, width: 22, height: 42 },
+      { id: "persia", label: "Persian frontier", left: 78, top: 8, width: 20, height: 46 },
+      { id: "egypt", label: "Egypt", left: 56, top: 68, width: 26, height: 26 },
+      { id: "africa", label: "North Africa", left: 16, top: 46, width: 34, height: 24 }
+    ];
+    var cities = [
+      { name: "Rome", left: 39, top: 34 },
+      { name: "Constantinople", left: 63, top: 22 },
+      { name: "Carthage", left: 26, top: 56 },
+      { name: "Alexandria", left: 61, top: 76 },
+      { name: "Antioch", left: 78, top: 54 }
+    ];
+    var hotspots = zones.map(function (zone) {
+      var picked = state.mapRegion === zone.id ? " picked" : "";
+      return '<button type="button" class="hotspot' + picked + '" data-region="' + zone.id + '" aria-label="' + zone.label + '" style="left:' + zone.left + "%;top:" + zone.top + "%;width:" + zone.width + "%;height:" + zone.height + '%"></button>';
+    }).join("");
+    var marks = cities.map(function (city) {
+      return '<span class="atlas-city" style="left:' + city.left + "%;top:" + city.top + '%">' + city.name + "</span>";
+    }).join("");
+    return '<div class="atlas-scroll"><div class="atlas">' +
+      '<img src="img/empire-map.jpg" alt="Europe and the East Roman Empire, 533 to 600, from Shepherd’s Historical Atlas">' +
+      hotspots + "</div></div>" + '<p class="atlas-hint">Swipe the map sideways to see the whole Empire.</p>';
   }
 
   function provinceButtons() {
@@ -560,7 +560,7 @@
       body =
         '<p class="note-kicker">Empire</p>' +
         '<h2 class="note-choice">Choose one province</h2>' +
-        mapSvg() +
+        atlasMap() +
         provinceButtons() +
         '<p class="map-status">' + esc(status) + "</p>";
       action =
@@ -1111,7 +1111,7 @@ function render() {
   app.addEventListener("pointerdown", function (event) {
     if (state.phase !== "play" || state.locked) return;
     if (event.button !== undefined && event.button !== 0) return;
-    if (event.target.closest("button") || event.target.closest("[data-region]") || event.target.closest(".empire-map")) return;
+    if (event.target.closest("button") || event.target.closest("[data-region]") || event.target.closest(".empire-map") || event.target.closest(".atlas-scroll")) return;
     var card = event.target.closest(".card");
     if (!card) return;
     drag = {

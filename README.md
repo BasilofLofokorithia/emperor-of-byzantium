@@ -20,6 +20,10 @@ No install, no server, and no build step. Open `index.html` in a browser: double
 - If any meter reaches 0 or 100, the reign ends. The end screen shows how many years you ruled, what ended the reign, and a Play Again button.
 - The ten cards are dealt in a random order without repeats. When all ten have appeared, they are shuffled and dealt again.
 
+## Map
+
+The empire picture is a crop of “Europe and the East Roman Empire, 533–600” from William R. Shepherd, *Historical Atlas* (New York: Henry Holt, 1923; the plate is also in the 1911 edition). It is in the public domain in the United States because it was published before 1931. The scan is from the Perry-Castañeda Library Map Collection at the University of Texas at Austin, [shepherd-c-052.jpg](https://www.lib.utexas.edu/maps/historical/shepherd_1911/shepherd-c-052.jpg). The Mediterranean crop used here is the public-domain file [Europe 533-600.jpg](https://commons.wikimedia.org/wiki/File:Europe_533-600.jpg) on Wikimedia Commons.
+
 ## Files
 
 - `index.html` — the page
