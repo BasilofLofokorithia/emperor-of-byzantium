@@ -112,6 +112,7 @@
   }
 
   function startGame() {
+    stopRace();
     window.clearTimeout(timer);
     drag = null;
     presented = true;
@@ -213,6 +214,8 @@
       state.seasonTax = null;
       state.seasonFocus = null;
       state.seasonResult = null;
+    } else if (state.yearsRuled % 5 === 0) {
+      openRace();
     } else {
       drawNext();
       state.phase = "play";
@@ -261,11 +264,173 @@
   function continueFromSeason() {
     if (state.phase !== "season" || !state.seasonResult) return;
     if (state.ending) state.phase = "end";
+    else if (state.yearsRuled % 5 === 0) openRace();
     else {
       drawNext();
       state.phase = "play";
     }
     render();
+  }
+
+  var RACE_LANES = [
+    { id: "blues", name: "Blues", color: "#2E6BB5" },
+    { id: "greens", name: "Greens", color: "#1D6B3A" },
+    { id: "reds", name: "Reds", color: "#8C1D3A" },
+    { id: "whites", name: "Whites", color: "#F4EBD4" }
+  ];
+  var raceFrame = 0;
+  var raceWhip = null;
+
+  function stopRace() {
+    if (raceFrame) cancelAnimationFrame(raceFrame);
+    raceFrame = 0;
+    raceWhip = null;
+  }
+
+  function openRace() {
+    stopRace();
+    state.phase = "race";
+    state.raceStage = "bet";
+    state.raceBet = null;
+    state.raceWinner = null;
+    state.raceResult = null;
+  }
+
+  function laneName(id) {
+    var i;
+    for (i = 0; i < RACE_LANES.length; i++) {
+      if (RACE_LANES[i].id === id) return RACE_LANES[i].name;
+    }
+    return id;
+  }
+
+  function finishRace(winner) {
+    if (state.phase !== "race" || state.raceStage !== "run") return;
+    stopRace();
+    var won = winner === state.raceBet;
+    var effects = {
+      treasury: won ? 8 : 0,
+      army: 0,
+      church: 0,
+      people: won ? 8 : -8
+    };
+    var meters = {};
+    METERS.forEach(function (key) {
+      meters[key] = Math.max(0, Math.min(100, state.meters[key] + effects[key]));
+    });
+    state.ending = endingFor(effects);
+    state.meters = meters;
+    state.raceWinner = winner;
+    state.raceStage = "done";
+    var delta = won ? "Treasury +8, People +8." : "People −8.";
+    state.raceResult = "The " + laneName(winner) + " take the race. " + delta;
+    render();
+  }
+
+  function startRaceLoop() {
+    stopRace();
+    var pos = { blues: 0, greens: 0, reds: 0, whites: 0 };
+    var speed = { blues: 8, greens: 8, reds: 8, whites: 8 };
+    var burstUntil = { blues: 0, greens: 0, reds: 0, whites: 0 };
+    var whipUntil = 0;
+    var cooldownUntil = 0;
+    var start = performance.now();
+    var last = start;
+
+    raceWhip = function () {
+      var now = performance.now();
+      if (state.raceStage !== "run" || now < cooldownUntil) return;
+      whipUntil = now + 400;
+      cooldownUntil = now + 1400;
+    };
+
+    function frame(now) {
+      if (state.phase !== "race" || state.raceStage !== "run") return;
+      var dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      var best = -1;
+      var leader = "blues";
+      RACE_LANES.forEach(function (lane) {
+        var id = lane.id;
+        if (now >= burstUntil[id]) {
+          speed[id] = 5.5 + Math.random() * 5;
+          burstUntil[id] = now + 1800 + Math.random() * 1600;
+        }
+        var velocity = speed[id];
+        if (id === state.raceBet && now < whipUntil) velocity += 3;
+        pos[id] += velocity * dt;
+        if (pos[id] > best) {
+          best = pos[id];
+          leader = id;
+        }
+        var fill = document.querySelector('[data-lane="' + id + '"]');
+        if (fill) fill.style.width = Math.max(0, Math.min(100, pos[id])) + "%";
+      });
+      var whipBtn = document.getElementById("whip");
+      var whipNote = document.getElementById("whip-note");
+      if (whipBtn) {
+        var wait = cooldownUntil - now;
+        whipBtn.disabled = wait > 0;
+        if (whipNote) {
+          whipNote.textContent = wait > 0
+            ? "Whip again in " + (Math.ceil(wait / 100) / 10) + "s"
+            : "Whip ready";
+        }
+      }
+      if (best >= 100 || now - start >= 15000) {
+        finishRace(leader);
+        return;
+      }
+      raceFrame = requestAnimationFrame(frame);
+    }
+    raceFrame = requestAnimationFrame(frame);
+  }
+
+  function continueFromRace() {
+    if (state.phase !== "race" || state.raceStage !== "done") return;
+    stopRace();
+    if (state.ending) state.phase = "end";
+    else {
+      drawNext();
+      state.phase = "play";
+    }
+    render();
+  }
+
+  function raceMarkup() {
+    var body;
+    var action = "";
+    if (state.raceStage === "bet") {
+      body =
+        '<p class="note-kicker">Hippodrome</p>' +
+        '<h2 class="note-choice">Back a faction</h2>' +
+        '<p class="season-result">Choose the Blues or the Greens. The Reds and the Whites race as well.</p>' +
+        '<div class="picks picks-2">' +
+        '<button type="button" class="pick pick-blues" data-bet="blues">Blues</button>' +
+        '<button type="button" class="pick pick-greens" data-bet="greens">Greens</button>' +
+        "</div>";
+    } else if (state.raceStage === "run") {
+      var lanes = RACE_LANES.map(function (lane) {
+        return '<div class="lane"><span class="lane-name">' + lane.name + "</span>" +
+          '<div class="track"><div class="chariot-fill" data-lane="' + lane.id + '" style="background:' + lane.color + '"></div></div></div>';
+      }).join("");
+      body =
+        '<p class="note-kicker">Hippodrome</p>' +
+        '<h2 class="note-choice">You back the ' + esc(laneName(state.raceBet)) + "</h2>" +
+        '<div class="season-body">' + lanes + "</div>";
+      action =
+        '<button type="button" class="wide-btn" id="whip">Whip!</button>' +
+        '<p id="whip-note" class="whip-note">Whip ready</p>';
+    } else {
+      body =
+        '<p class="note-kicker">Hippodrome</p>' +
+        '<h2 class="note-choice">' + esc(state.raceResult) + "</h2>" +
+        '<p class="season-result">The Nika riots of 532 began at the Hippodrome.</p>';
+      action = '<button type="button" class="wide-btn" data-action="race-continue">' +
+        (state.ending ? "See how the reign ends" : "Continue") + "</button>";
+    }
+    return headerMarkup() + metersMarkup() +
+      '<div class="stage"><article class="card">' + body + "</article>" + action + "</div>";
   }
 
   function yearNumber() {
@@ -437,7 +602,10 @@
     if (state.phase === "end") app.innerHTML = endMarkup();
     else if (state.phase === "note") app.innerHTML = noteMarkup();
     else if (state.phase === "season") app.innerHTML = seasonMarkup();
-    else app.innerHTML = playMarkup();
+    else if (state.phase === "race") {
+      app.innerHTML = raceMarkup();
+      if (state.raceStage === "run") startRaceLoop();
+    } else app.innerHTML = playMarkup();
   }
 
   function clearArmed() {
@@ -481,6 +649,21 @@
     }
     if (event.target.closest("[data-action='season-continue']")) {
       continueFromSeason();
+      return;
+    }
+    var betBtn = event.target.closest("[data-bet]");
+    if (betBtn && state.phase === "race" && state.raceStage === "bet") {
+      state.raceBet = betBtn.getAttribute("data-bet");
+      state.raceStage = "run";
+      render();
+      return;
+    }
+    if (event.target.closest("#whip")) {
+      if (raceWhip) raceWhip();
+      return;
+    }
+    if (event.target.closest("[data-action='race-continue']")) {
+      continueFromRace();
       return;
     }
     if (event.target.closest("[data-action='again']")) startGame();
@@ -566,6 +749,16 @@
       event.preventDefault();
       if (state.seasonResult) continueFromSeason();
       else applySeason();
+      return;
+    }
+    if (state.phase === "race") {
+      if (state.raceStage === "run" && (event.key === " " || event.key === "Enter")) {
+        event.preventDefault();
+        if (raceWhip) raceWhip();
+      } else if (state.raceStage === "done" && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        continueFromRace();
+      }
       return;
     }
     if (state.phase === "end" && event.key === "Enter") {
